@@ -1,8 +1,10 @@
-"""Command line entry point: postmortem new | render | lint."""
+"""Command line entry point: postmortem new | render | actions | lint."""
 
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import re
 import sys
 from pathlib import Path
@@ -53,6 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("render", help="render an incident YAML to markdown")
     r.add_argument("file")
     r.add_argument("-o", "--output", help="write to this file instead of stdout")
+    actions = sub.add_parser("actions", help="export action items to CSV or JSON")
+    actions.add_argument("file")
+    actions.add_argument("--format", choices=("csv", "json"), required=True)
     li = sub.add_parser("lint", help="check an incident YAML; exit 1 on findings")
     li.add_argument("file")
     args = p.parse_args(argv)
@@ -68,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 sys.stdout.write(text)
             return 0
+        if args.cmd == "actions":
+            _export_actions(incident, args.format)
+            return 0
         problems = lint(incident)
         for problem in problems:
             print(f"{args.file}: {problem}")
@@ -76,6 +84,31 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+
+
+def _export_actions(incident: dict, fmt: str) -> None:
+    items = incident.get("action_items")
+    if items is None:
+        items = []
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise ValueError("action_items must be a list of mappings")
+
+    fields = ("action", "owner", "due", "status")
+    rows = []
+    for item in items:
+        row = {}
+        for field in fields:
+            value = item.get(field, "open" if field == "status" else "")
+            # YAML can decode an unquoted due date as a date rather than text.
+            row[field] = "" if value is None else str(value)
+        rows.append(row)
+
+    if fmt == "json":
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+    else:
+        writer = csv.DictWriter(sys.stdout, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def _new(slug: str, directory: Path) -> int:

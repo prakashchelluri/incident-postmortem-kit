@@ -13,6 +13,7 @@ Postmortems written free-form in a wiki drift: sections get skipped, timelines a
 - `TEMPLATE.md`: a blank blameless postmortem template (summary, impact, detection, timeline, root cause, what went well, what went wrong, action items with owner/due/status, lessons) for people who just want to fill in markdown.
 - `postmortem new <slug>`: scaffolds `<slug>.yaml` with every field.
 - `postmortem render incident.yaml [-o out.md]`: renders the markdown postmortem.
+- `postmortem actions incident.yaml --format csv|json`: exports action items in source order.
 - `postmortem lint incident.yaml`: reports problems; exits 1 if there are any, so it can gate a pull request.
 - `examples/`: two worked, sanitised incidents as YAML plus the rendered markdown:
   - [etcd timeouts on Dev and QA Kubernetes clusters](examples/etcd-timeouts.md)
@@ -32,6 +33,18 @@ postmortem new disk-full
 postmortem lint disk-full.yaml
 postmortem render examples/etcd-timeouts.yaml
 ```
+
+## Export action items
+
+```bash
+postmortem actions examples/etcd-timeouts.yaml --format csv > actions.csv
+postmortem actions examples/etcd-timeouts.yaml --format json > actions.json
+```
+
+The CSV header and JSON object keys are `action` (description), `owner`, `due` and `status`.
+Both formats use text values. A missing status defaults to `open` as in the markdown report;
+missing owners and dates are blank. With no actions you get just the CSV header or an empty
+JSON array.
 
 ## Example output
 
